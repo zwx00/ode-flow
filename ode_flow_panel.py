@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 import panel as pn  # type: ignore
 
-pn.extension()
+pn.extension("mathjax")
 
 # --------------------------- numerics ----------------------------------------
 
@@ -305,8 +305,56 @@ _toggle_controls("cooling")
 # Layout
 header = pn.pane.Markdown("## Interactive ODE Visualizer", sizing_mode="stretch_width")
 
+# Equations — render with Matplotlib mathtext (reliable everywhere)
+
+def _make_eq_pane(title: str, latex: str) -> pn.pane.Matplotlib:
+    fig, ax = plt.subplots(figsize=(8, 1.4), constrained_layout=True)
+    ax.axis("off")
+    # Title on its own line to avoid baseline/kerning issues with mathtext
+    ax.text(0.02, 0.75, title, fontsize=16, ha="left", va="center", fontweight="bold")
+    # Equation below, left-aligned
+    ax.text(0.02, 0.3, f"${latex}$", fontsize=22, ha="left", va="center")
+    return pn.pane.Matplotlib(fig, tight=True, height=100, sizing_mode="stretch_width")
+
+cooling_eq = _make_eq_pane(
+    "Cooling (Newton’s law)", r"\frac{dy}{dt} = -k\,(y - T_{\mathrm{room}})"
+)
+
+lv_eq = _make_eq_pane(
+    "Predator–prey (Lotka–Volterra)", r"\frac{dx}{dt} = A\,x - B\,x\,y\;,\quad\frac{dy}{dt} = -C\,y + D\,x\,y"
+)
+
+# Plain-language explanation of equation variables (dynamic)
+explanation = pn.pane.Markdown(sizing_mode="stretch_width")
+
+@pn.depends(demo, watch=True)
+def _update_explanation(_=None):
+    if demo.value == "cooling":
+        explanation.object = (
+            "**Variables (Cooling):** "
+            "- y(t): object temperature in °C. "
+            "- t: time in minutes. "
+            "- k > 0: cooling rate constant (larger k → faster cooling). "
+            "- T_room: ambient room temperature (°C).\n\n"
+            "In words: the object cools toward the room temperature at a rate proportional to the temperature difference."
+        )
+    else:
+        explanation.object = (
+            "**Variables (Predator–prey):** "
+            "- x(t): rabbits (prey). "
+            "- y(t): foxes (predators). "
+            "- A: rabbit intrinsic growth rate. "
+            "- B: predation rate coefficient (rabbit loss per encounter). "
+            "- C: fox natural death rate (without rabbits). "
+            "- D: fox growth per rabbit encounter.\n\n"
+            "In words: rabbits grow on their own but are removed by foxes; foxes decline without rabbits but increase when prey is abundant."
+        )
+
+# Materialize initial text
+_update_explanation()
+
 controls_row = pn.Row(cool_controls, lv_controls, sizing_mode="stretch_width")
-app = pn.Column(header, demo, controls_row, plot_pane, sizing_mode="stretch_both")
+app = pn.Column(header, cooling_eq, lv_eq, demo, explanation, controls_row, plot_pane, sizing_mode="stretch_both")
 
 # Make servable for `panel serve`
 app.servable()
